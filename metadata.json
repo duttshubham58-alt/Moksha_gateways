@@ -1,0 +1,6 @@
+{
+  "name": "Moksha Gateways",
+  "description": "Domestic India tour and travel agency offering curated Himalayan, heritage, coastal, and spiritual packages with custom itinerary planning and booking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

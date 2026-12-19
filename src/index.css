@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-950: #051022;
+  --color-navy-900: #091B36;
+  --color-navy-800: #112A50;
+  --color-navy-700: #1C3E70;
+  --color-navy-50: #F1F5FA;
+  --color-saffron-700: #C2410C;
+  --color-saffron-600: #EA580C;
+  --color-saffron-500: #F2711C;
+  --color-saffron-400: #FB923C;
+  --color-saffron-100: #FFEDD5;
+  --color-saffron-50: #FFF7ED;
+}
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #ffffff;
+    color: #091B36;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+@keyframes floatDriftA {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(2px, -4px, 0);
+  }
+}
+
+@keyframes floatDriftB {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(-2px, 4px, 0);
+  }
+}
+
+@keyframes floatDriftC {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(-2px, -3px, 0);
+  }
+}
+
+@keyframes floatDriftD {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(2px, 3px, 0);
+  }
+}
+
+.hero-float-1 {
+  animation: floatDriftA 9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-float-2 {
+  animation: floatDriftB 10.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-float-3 {
+  animation: floatDriftC 9.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-float-4 {
+  animation: floatDriftD 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-collage-grid:hover .hero-float-1,
+.hero-collage-grid:hover .hero-float-2,
+.hero-collage-grid:hover .hero-float-3,
+.hero-collage-grid:hover .hero-float-4 {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
