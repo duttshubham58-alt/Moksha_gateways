@@ -5,7 +5,11 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const basePath = process.env.VITE_BASE_PATH || '/';
+  const normalizedBase = basePath.endsWith('/') ? basePath : `${basePath}/`;
+
   return {
+    base: normalizedBase,
     plugins: [
       react(),
       tailwindcss(),
@@ -24,6 +28,29 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+
+          // When deploying under a GitHub Pages repo subpath (e.g. /repo-name/),
+          // prefix hardcoded /assets/ and /src/assets/ references in built bundles.
+          if (normalizedBase !== '/' && normalizedBase !== './' && fs.existsSync(distDir)) {
+            const prefix = normalizedBase.replace(/\/$/, '');
+            const rewriteDir = (dir: string) => {
+              for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+                const fullPath = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  rewriteDir(fullPath);
+                } else if (/\.(js|mjs|html|css)$/.test(entry.name)) {
+                  const content = fs.readFileSync(fullPath, 'utf8');
+                  const updated = content
+                    .replace(/(['"`(])\/(assets\/aistudio\/)/g, `$1${prefix}/$2`)
+                    .replace(/(['"`(])\/(src\/assets\/)/g, `$1${prefix}/$2`);
+                  if (updated !== content) {
+                    fs.writeFileSync(fullPath, updated, 'utf8');
+                  }
+                }
+              }
+            };
+            rewriteDir(distDir);
           }
         },
       },
