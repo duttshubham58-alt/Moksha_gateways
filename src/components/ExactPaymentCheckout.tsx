@@ -1,18 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import QRCode from 'qrcode';
+import { ChangeEvent, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Building2,
-  Check,
-  Copy,
-  ExternalLink,
+  ImagePlus,
   Lock,
-  QrCode,
   ShieldCheck,
-  Smartphone,
+  Trash2,
 } from 'lucide-react';
-import { COMPANY_INFO } from '../data/mokshaData';
-import { MerchantPaymentConfig } from '../types/travel';
 import { formatINR } from '../utils/formatters';
 
 interface ExactPaymentCheckoutProps {
@@ -22,13 +15,49 @@ interface ExactPaymentCheckoutProps {
   exactAmount: number;
   totalAmount: number;
   balanceDue: number;
-  paymentPlan: '25% Advance Reserve' | 'Full Payment';
-  paymentConfig: MerchantPaymentConfig;
+  paymentPlan: '30% Advance Reserve' | 'Full Payment';
   onBack: () => void;
   onVerifyAndConfirm: (params: {
+    paidAmount: number;
     transactionRef: string;
-    paymentMethod: 'UPI' | 'Bank Transfer';
+    paymentMethod: 'UPI';
+    paymentScreenshotName: string;
+    paymentScreenshotDataUrl: string;
   }) => void;
+}
+
+const PAYMENT_QR_IMAGE = '/assets/aistudio/payment_qr_only.png';
+
+function compressImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected image.'));
+    reader.onload = () => {
+      const src = typeof reader.result === 'string' ? reader.result : '';
+      if (!src) {
+        reject(new Error('Invalid image file.'));
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => resolve(src);
+      img.onload = () => {
+        const maxWidth = 900;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(src);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 export function ExactPaymentCheckout({
@@ -39,106 +68,112 @@ export function ExactPaymentCheckout({
   totalAmount,
   balanceDue,
   paymentPlan,
-  paymentConfig,
   onBack,
   onVerifyAndConfirm,
 }: ExactPaymentCheckoutProps) {
-  const [payChannel, setPayChannel] = useState<'upi' | 'bank'>('upi');
-  const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [paidAmountInput, setPaidAmountInput] = useState<string>(String(exactAmount));
   const [utrInput, setUtrInput] = useState('');
+  const [screenshotName, setScreenshotName] = useState('');
+  const [screenshotDataUrl, setScreenshotDataUrl] = useState('');
+  const [isReadingFile, setIsReadingFile] = useState(false);
   const [confirmedPaidCheck, setConfirmedPaidCheck] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const upiUri = useMemo(() => {
-    const params = new URLSearchParams({
-      pa: paymentConfig.upiId.trim(),
-      pn: paymentConfig.payeeName.trim() || COMPANY_INFO.name,
-      am: exactAmount.toFixed(2),
-      cu: 'INR',
-      tn: `${bookingRef} ${tripTitle.slice(0, 28)}`,
-      tr: bookingRef,
-    });
-    return `upi://pay?${params.toString()}`;
-  }, [bookingRef, exactAmount, paymentConfig.payeeName, paymentConfig.upiId, tripTitle]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    let active = true;
-    QRCode.toDataURL(upiUri, {
-      width: 240,
-      margin: 2,
-      color: {
-        dark: '#091B36',
-        light: '#FFFFFF',
-      },
-    })
-      .then((url) => {
-        if (active) setQrDataUrl(url);
-      })
-      .catch(() => {
-        if (active) setQrDataUrl('');
-      });
-    return () => {
-      active = false;
-    };
-  }, [upiUri]);
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setErrorMsg('Please upload an image screenshot (JPG, PNG, or WEBP).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMsg('Screenshot file must be smaller than 10 MB.');
+      return;
+    }
 
-  const copyValue = async (key: string, value: string) => {
+    setErrorMsg('');
+    setIsReadingFile(true);
     try {
-      await navigator.clipboard.writeText(value);
-      setCopiedField(key);
-      window.setTimeout(() => setCopiedField(null), 1800);
+      const dataUrl = await compressImageToDataUrl(file);
+      setScreenshotName(file.name);
+      setScreenshotDataUrl(dataUrl);
     } catch {
-      // Ignore clipboard failures
+      setErrorMsg('Could not load screenshot. Please try another image.');
+    } finally {
+      setIsReadingFile(false);
     }
   };
 
-  const handleSubmitUtr = (e: React.FormEvent) => {
+  const clearScreenshot = () => {
+    setScreenshotName('');
+    setScreenshotDataUrl('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleSubmitPayment = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanedUtr = utrInput.trim().replace(/\s+/g, '');
-    if (cleanedUtr.length < 8) {
+    const numericPaid = Math.round(Number(paidAmountInput.replace(/[^\d.]/g, '')));
+    if (!Number.isFinite(numericPaid) || numericPaid <= 0) {
+      setErrorMsg('Please enter the payment amount you transferred.');
+      return;
+    }
+    if (numericPaid < exactAmount) {
       setErrorMsg(
-        `Please complete the exact ${formatINR(exactAmount)} payment via UPI QR or Bank Transfer and enter your 12-digit UTR / Transaction Reference ID.`,
+        `Minimum ${formatINR(exactAmount)} (${paymentPlan === 'Full Payment' ? 'full amount' : '30% advance'}) is required to confirm this booking.`,
       );
+      return;
+    }
+    if (!screenshotDataUrl) {
+      setErrorMsg('Please upload your payment screenshot to confirm your booking.');
       return;
     }
     if (!confirmedPaidCheck) {
       setErrorMsg(
-        `Please confirm that you have paid the exact amount of ${formatINR(exactAmount)}.`,
+        `Please confirm that you have paid ${formatINR(numericPaid)} by scanning the QR code.`,
       );
       return;
     }
+
     setErrorMsg('');
     onVerifyAndConfirm({
-      transactionRef: cleanedUtr,
-      paymentMethod: payChannel === 'upi' ? 'UPI' : 'Bank Transfer',
+      paidAmount: Math.min(numericPaid, totalAmount),
+      transactionRef: utrInput.trim().replace(/\s+/g, '') || 'SCREENSHOT-ATTACHED',
+      paymentMethod: 'UPI',
+      paymentScreenshotName: screenshotName || 'payment-screenshot.jpg',
+      paymentScreenshotDataUrl: screenshotDataUrl,
     });
   };
 
-  const hasBankDetails =
-    Boolean(paymentConfig.accountNumber.trim()) && Boolean(paymentConfig.ifscCode.trim());
-
   return (
     <div className="space-y-5">
-      {/* Locked Exact Payment Banner */}
+      {/* Locked Payable Amount Header */}
       <div className="bg-navy-900 text-white rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs text-saffron-400 font-semibold">
             <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>EXACT AMOUNT PAYMENT · REF {bookingRef}</span>
+            <span>
+              {paymentPlan === 'Full Payment'
+                ? 'FULL PAYMENT'
+                : '30% ADVANCE FOR CONFIRMATION'}{' '}
+              · REF {bookingRef}
+            </span>
           </div>
           <p className="text-sm font-medium text-slate-200 line-clamp-1">
             {tripTitle} · {customerName}
           </p>
           <p className="text-xs text-slate-400">
-            Plan: {paymentPlan} · Total Trip Value {formatINR(totalAmount)}
-            {balanceDue > 0 ? ` · Balance ${formatINR(balanceDue)}` : ''}
+            Total Trip Value {formatINR(totalAmount)}
+            {balanceDue > 0 ? ` · Balance after advance ${formatINR(balanceDue)}` : ''}
           </p>
         </div>
 
         <div className="sm:text-right shrink-0">
           <span className="block text-[11px] uppercase tracking-wider text-slate-300">
-            Pay Exact Amount
+            {paymentPlan === 'Full Payment' ? 'Payable Amount' : '30% Advance Amount'}
           </span>
           <span className="font-display text-3xl font-bold text-saffron-400 tabular-nums">
             {formatINR(exactAmount)}
@@ -146,236 +181,66 @@ export function ExactPaymentCheckout({
         </div>
       </div>
 
-      {/* Payment Method Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex p-1 bg-navy-50 border border-slate-200 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setPayChannel('upi')}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-              payChannel === 'upi'
-                ? 'bg-navy-900 text-white'
-                : 'text-navy-900 hover:text-saffron-700'
-            }`}
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            <span>Scan UPI QR / UPI App</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setPayChannel('bank')}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-              payChannel === 'bank'
-                ? 'bg-navy-900 text-white'
-                : 'text-navy-900 hover:text-saffron-700'
-            }`}
-          >
-            <Building2 className="w-3.5 h-3.5" />
-            <span>IMPS / NEFT Bank Transfer</span>
-          </button>
+      {/* QR-Only Scanner Display (No Name, No UPI ID) */}
+      <div className="bg-navy-50/60 border border-slate-200 rounded-2xl p-5 flex flex-col items-center justify-center text-center space-y-3">
+        <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-xs">
+          <img
+            src={PAYMENT_QR_IMAGE}
+            alt="Scan QR code to pay"
+            className="w-56 h-56 sm:w-64 sm:h-64 object-contain"
+          />
         </div>
-
-        <span className="text-xs text-slate-500 font-medium">
-          Support: {COMPANY_INFO.phone}
-        </span>
+        <div className="space-y-0.5">
+          <p className="text-sm font-semibold text-navy-900">
+            Scan QR Code &amp; Pay {formatINR(exactAmount)}
+          </p>
+          <p className="text-xs text-slate-500">
+            Pay using any UPI app (GPay · PhonePe · Paytm · BHIM)
+          </p>
+        </div>
       </div>
 
-      {/* Channel 1: Dynamic Exact-Amount UPI QR Code */}
-      {payChannel === 'upi' ? (
-        <div className="bg-navy-50/60 border border-slate-200 rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
-          <div className="sm:col-span-5 flex flex-col items-center justify-center bg-white border border-slate-200 rounded-xl p-4">
-            {qrDataUrl ? (
-              <img
-                src={qrDataUrl}
-                alt={`Scan to pay exact ${formatINR(exactAmount)} to ${paymentConfig.payeeName}`}
-                className="w-44 h-44 object-contain"
-              />
-            ) : (
-              <div className="w-44 h-44 flex items-center justify-center text-xs text-slate-400">
-                Generating UPI QR...
-              </div>
-            )}
-            <p className="text-[11px] font-semibold text-navy-900 mt-2 text-center">
-              Amount Locked: {formatINR(exactAmount)}
-            </p>
-            <p className="text-[10px] text-slate-500 text-center">
-              GPay · PhonePe · Paytm · BHIM
-            </p>
-          </div>
-
-          <div className="sm:col-span-7 space-y-3 text-xs">
-            <div className="space-y-1">
-              <p className="text-sm font-semibold text-navy-900">
-                Scan QR or Pay Directly via UPI App
-              </p>
-              <p className="text-slate-600 leading-relaxed">
-                Scanning this QR auto-locks the exact payable amount of{' '}
-                <strong className="text-navy-900">{formatINR(exactAmount)}</strong> to{' '}
-                <strong className="text-navy-900">{paymentConfig.payeeName}</strong>.
-              </p>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <span className="block text-[10px] uppercase tracking-wider text-slate-400">
-                  Merchant UPI ID
-                </span>
-                <span className="font-mono text-xs font-semibold text-navy-900 truncate block">
-                  {paymentConfig.upiId}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => copyValue('upi', paymentConfig.upiId)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-navy-50 hover:bg-saffron-50 text-navy-900 font-semibold cursor-pointer shrink-0"
-              >
-                {copiedField === 'upi' ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-saffron-600" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy UPI</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <a
-                href={upiUri}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-saffron-600 hover:bg-saffron-700 text-white font-semibold transition-colors"
-              >
-                <Smartphone className="w-4 h-4" />
-                <span>Open UPI App &amp; Pay {formatINR(exactAmount)}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-
-              <button
-                type="button"
-                onClick={() => copyValue('amount', exactAmount.toFixed(2))}
-                className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-saffron-500 text-navy-900 font-semibold cursor-pointer"
-              >
-                {copiedField === 'amount' ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-saffron-600" />
-                    <span>Amount Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy {formatINR(exactAmount)}</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        /* Channel 2: Direct Bank Transfer */
-        <div className="bg-navy-50/60 border border-slate-200 rounded-2xl p-5 space-y-3 text-xs">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-navy-900">
-              IMPS / NEFT / RTGS Bank Transfer
-            </p>
-            <span className="font-semibold text-saffron-700 tabular-nums">
-              Transfer Exact: {formatINR(exactAmount)}
-            </span>
-          </div>
-
-          {hasBankDetails ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="bg-white border border-slate-200 rounded-xl p-3">
-                <span className="text-[10px] uppercase text-slate-400 block">
-                  Account Holder
-                </span>
-                <span className="font-semibold text-navy-900">
-                  {paymentConfig.accountHolder}
-                </span>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-xl p-3">
-                <span className="text-[10px] uppercase text-slate-400 block">
-                  Bank Name
-                </span>
-                <span className="font-semibold text-navy-900">
-                  {paymentConfig.bankName || 'Partner Bank'}
-                </span>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-[10px] uppercase text-slate-400 block">
-                    Account Number
-                  </span>
-                  <span className="font-mono font-semibold text-navy-900">
-                    {paymentConfig.accountNumber}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => copyValue('acc', paymentConfig.accountNumber)}
-                  className="px-2 py-1 rounded bg-navy-50 text-navy-900 font-semibold cursor-pointer"
-                >
-                  {copiedField === 'acc' ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-[10px] uppercase text-slate-400 block">
-                    IFSC Code
-                  </span>
-                  <span className="font-mono font-semibold text-navy-900">
-                    {paymentConfig.ifscCode}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => copyValue('ifsc', paymentConfig.ifscCode)}
-                  className="px-2 py-1 rounded bg-navy-50 text-navy-900 font-semibold cursor-pointer"
-                >
-                  {copiedField === 'ifsc' ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
-              <p className="text-slate-600">
-                Use <strong>Scan UPI QR / UPI App</strong> above for instant payment to{' '}
-                <span className="font-mono font-semibold text-navy-900">
-                  {paymentConfig.upiId}
-                </span>
-                , or call/WhatsApp <strong>{COMPANY_INFO.phone}</strong> for bank
-                transfer details.
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Mandatory UTR / Transaction Reference Verification Form */}
+      {/* Paid Amount + Screenshot Upload Form */}
       <form
-        onSubmit={handleSubmitUtr}
+        onSubmit={handleSubmitPayment}
         className="bg-white border-2 border-navy-900/15 rounded-2xl p-5 space-y-4"
       >
         <div className="flex items-start gap-2.5">
           <ShieldCheck className="w-5 h-5 text-saffron-600 shrink-0 mt-0.5" />
           <div>
             <p className="text-sm font-semibold text-navy-900">
-              Step 2: Enter Payment UTR / Transaction ID to Confirm
+              Enter Payment Amount &amp; Upload Screenshot
             </p>
             <p className="text-xs text-slate-600 mt-0.5">
-              After paying <strong>{formatINR(exactAmount)}</strong>, paste your 12-digit
-              UPI Ref / UTR number below to confirm your booking. Our team will verify and
-              share your final digital voucher.
+              Payment karne ke baad niche paid amount daalein aur payment ka screenshot
+              upload karke booking confirm karein.
             </p>
           </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-semibold text-navy-900 mb-1">
-              12-Digit UTR / UPI Transaction Reference *
+              Paid Amount (₹) *
+            </label>
+            <input
+              type="number"
+              min={1}
+              step="1"
+              required
+              value={paidAmountInput}
+              onChange={(e) => {
+                setPaidAmountInput(e.target.value);
+                setErrorMsg('');
+              }}
+              placeholder={String(exactAmount)}
+              className="w-full h-11 px-3.5 text-sm font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-saffron-500 tabular-nums"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-navy-900 mb-1">
+              UTR / Transaction ID (Optional)
             </label>
             <input
               type="text"
@@ -384,28 +249,92 @@ export function ExactPaymentCheckout({
                 setUtrInput(e.target.value);
                 setErrorMsg('');
               }}
-              placeholder="e.g. 435218904512 or T261218052145"
+              placeholder="e.g. 435218904512"
               className="w-full h-11 px-3.5 font-mono text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-saffron-500"
             />
           </div>
-
-          <label className="flex items-start gap-2.5 text-xs text-navy-900 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={confirmedPaidCheck}
-              onChange={(e) => {
-                setConfirmedPaidCheck(e.target.checked);
-                setErrorMsg('');
-              }}
-              className="mt-0.5 accent-saffron-600 w-4 h-4 cursor-pointer"
-            />
-            <span>
-              I confirm that I have transferred the exact amount of{' '}
-              <strong>{formatINR(exactAmount)}</strong> to {paymentConfig.payeeName} (
-              {paymentConfig.upiId}).
-            </span>
-          </label>
         </div>
+
+        {/* Screenshot Upload Field */}
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold text-navy-900">
+            Upload Payment Screenshot *
+          </label>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={(e) => void handleFileChange(e)}
+            className="hidden"
+          />
+
+          {screenshotDataUrl ? (
+            <div className="border border-emerald-200 bg-emerald-50/50 rounded-xl p-3 flex items-center gap-3.5">
+              <img
+                src={screenshotDataUrl}
+                alt="Uploaded payment screenshot preview"
+                className="w-16 h-16 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-navy-900 truncate">
+                  {screenshotName || 'Payment Screenshot'}
+                </p>
+                <p className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                  Screenshot attached successfully
+                </p>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="text-[11px] font-semibold text-saffron-700 hover:underline mt-1 cursor-pointer"
+                >
+                  Change Screenshot
+                </button>
+              </div>
+              <button
+                type="button"
+                aria-label="Remove screenshot"
+                onClick={clearScreenshot}
+                className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-red-600 flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={isReadingFile}
+              onClick={() => fileInputRef.current?.click()}
+              className="w-full py-5 px-4 border-2 border-dashed border-slate-300 hover:border-saffron-500 bg-slate-50 hover:bg-saffron-50/40 rounded-xl flex flex-col items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <ImagePlus className="w-6 h-6 text-saffron-600" />
+              <span className="text-xs font-semibold text-navy-900">
+                {isReadingFile
+                  ? 'Uploading screenshot...'
+                  : 'Click to Add Payment Screenshot'}
+              </span>
+              <span className="text-[11px] text-slate-500">
+                JPG, PNG or WEBP · Max 10 MB
+              </span>
+            </button>
+          )}
+        </div>
+
+        <label className="flex items-start gap-2.5 text-xs text-navy-900 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={confirmedPaidCheck}
+            onChange={(e) => {
+              setConfirmedPaidCheck(e.target.checked);
+              setErrorMsg('');
+            }}
+            className="mt-0.5 accent-saffron-600 w-4 h-4 cursor-pointer"
+          />
+          <span>
+            I confirm that I have paid at least{' '}
+            <strong>{formatINR(exactAmount)}</strong> by scanning the QR code above and
+            uploaded the genuine payment screenshot.
+          </span>
+        </label>
 
         {errorMsg && <p className="text-xs font-medium text-red-700">{errorMsg}</p>}
 
@@ -423,7 +352,7 @@ export function ExactPaymentCheckout({
             type="submit"
             className="px-6 py-2.5 text-sm font-semibold text-white bg-saffron-600 hover:bg-saffron-700 rounded-xl transition-colors cursor-pointer"
           >
-            Verify UTR &amp; Confirm Booking
+            Submit Screenshot &amp; Confirm Booking
           </button>
         </div>
       </form>

@@ -22,6 +22,7 @@ export const BOOKING_SHEET_HEADERS = [
   'Balance Due INR',
   'Payment Status',
   'UTR / Transaction Ref',
+  'Payment Screenshot',
   'Special Requests',
 ];
 
@@ -75,6 +76,7 @@ export function formatBookingRow(b: TripBooking): (string | number)[] {
     b.balanceDue,
     b.paymentStatus,
     b.transactionRef || '-',
+    b.paymentScreenshotName || '-',
     b.specialRequests || '-',
   ];
 }

@@ -16,7 +16,7 @@ function doPost(e) {
         'Destination', 'Trip Title', 'Type', 'Departure Date', 'Days',
         'Travellers', 'Stay Tier', 'Transport', 'Pickup City',
         'Total INR', 'Paid INR', 'Balance Due INR', 'Payment Status',
-        'UTR / Transaction Ref', 'Special Requests'
+        'UTR / Transaction Ref', 'Payment Screenshot', 'Special Requests'
       ]);
       payload.bookings.forEach(function(b) {
         upsertRow(bSheet, b.bookingRef, [
@@ -24,7 +24,7 @@ function doPost(e) {
           b.destination, b.tripTitle, b.sourceType, b.startDate, b.days,
           b.travellers, b.stayTier, b.transport, b.pickupCity,
           b.totalAmount, b.paidAmount, b.balanceDue, b.paymentStatus,
-          b.transactionRef || '-', b.specialRequests || '-'
+          b.transactionRef || '-', b.paymentScreenshotName || '-', b.specialRequests || '-'
         ]);
       });
     }
@@ -125,6 +125,7 @@ export async function postToAppsScriptWebhook(
       balanceDue: b.balanceDue,
       paymentStatus: b.paymentStatus,
       transactionRef: b.transactionRef || '-',
+      paymentScreenshotName: b.paymentScreenshotName || '-',
       specialRequests: b.specialRequests || '-',
     })),
     inquiries: payload.inquiries,

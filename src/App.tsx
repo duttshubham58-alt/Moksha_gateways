@@ -587,6 +587,8 @@ export default function App() {
     bookingRef: string,
     transactionRef: string,
     paymentMethod: 'UPI' | 'Bank Transfer',
+    paymentScreenshotName?: string,
+    paymentScreenshotDataUrl?: string,
   ) => {
     const existingBooking = bookings.find((b) => b.bookingRef === bookingRef);
     const updatedBooking: TripBooking | null = existingBooking
@@ -599,7 +601,11 @@ export default function App() {
           transactionRef: existingBooking.transactionRef
             ? `${existingBooking.transactionRef} | BAL:${transactionRef}`
             : transactionRef,
-          paymentVerification: 'UTR Submitted',
+          paymentScreenshotName:
+            paymentScreenshotName || existingBooking.paymentScreenshotName,
+          paymentScreenshotDataUrl:
+            paymentScreenshotDataUrl || existingBooking.paymentScreenshotDataUrl,
+          paymentVerification: 'Screenshot Uploaded',
           syncedToSheet: false,
         }
       : null;

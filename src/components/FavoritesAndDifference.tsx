@@ -39,10 +39,10 @@ const DIFFERENCE_ITEMS = [
     id: 'pricing',
     title: 'Transparent INR Pricing Always',
     description:
-      'Every quote itemizes stay, driver allowance, tolls, and 5% GST clearly upfront with flexible 25% advance locking.',
+      'Every quote itemizes stay, driver allowance, tolls, and 5% GST clearly upfront with flexible 30% advance locking.',
     image: '/src/assets/images/dest_udaipur_lake_1797691966062.jpg',
     cardTitle: 'Zero hidden fees on the road',
-    perks: ['25% Advance Reserve', 'All State Tolls Covered', 'Clear GST Invoice'],
+    perks: ['30% Advance Reserve', 'All State Tolls Covered', 'Clear GST Invoice'],
     icon: ShieldCheck,
   },
 ];

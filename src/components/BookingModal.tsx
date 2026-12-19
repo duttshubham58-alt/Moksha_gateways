@@ -54,8 +54,8 @@ export function BookingModal({
   const [customerEmail, setCustomerEmail] = useState('');
   const [specialRequests, setSpecialRequests] = useState('');
 
-  const [paymentPlan, setPaymentPlan] = useState<'25% Advance Reserve' | 'Full Payment'>(
-    '25% Advance Reserve',
+  const [paymentPlan, setPaymentPlan] = useState<'30% Advance Reserve' | 'Full Payment'>(
+    '30% Advance Reserve',
   );
   const [errorMsg, setErrorMsg] = useState('');
   const [createdBooking, setCreatedBooking] = useState<TripBooking | null>(null);
@@ -82,7 +82,7 @@ export function BookingModal({
   const gstAmount = Math.round(subtotal * 0.05);
   const totalAmount = subtotal + gstAmount;
   const payableNow =
-    paymentPlan === 'Full Payment' ? totalAmount : Math.round(totalAmount * 0.25);
+    paymentPlan === 'Full Payment' ? totalAmount : Math.round(totalAmount * 0.3);
   const balanceDue = totalAmount - payableNow;
 
   const handleDetailsNext = (e: React.FormEvent) => {
@@ -110,10 +110,16 @@ export function BookingModal({
   };
 
   const handleVerifiedPaymentConfirm = (params: {
+    paidAmount: number;
     transactionRef: string;
-    paymentMethod: 'UPI' | 'Bank Transfer';
+    paymentMethod: 'UPI';
+    paymentScreenshotName: string;
+    paymentScreenshotDataUrl: string;
   }) => {
     setErrorMsg('');
+    const actualPaid = Math.min(totalAmount, Math.max(0, params.paidAmount));
+    const actualBalance = Math.max(0, totalAmount - actualPaid);
+    const isPaidInFull = actualBalance === 0;
     const newBooking: TripBooking = {
       bookingRef: pendingRef,
       createdAt: new Date().toISOString(),
@@ -141,14 +147,15 @@ export function BookingModal({
       subtotal,
       gstAmount,
       totalAmount,
-      paidAmount: payableNow,
-      balanceDue,
+      paidAmount: actualPaid,
+      balanceDue: actualBalance,
       paymentMethod: params.paymentMethod,
-      paymentPlan,
-      paymentStatus:
-        paymentPlan === 'Full Payment' ? 'Paid in Full' : 'Advance Paid (25%)',
+      paymentPlan: isPaidInFull ? 'Full Payment' : paymentPlan,
+      paymentStatus: isPaidInFull ? 'Paid in Full' : 'Advance Paid (30%)',
       transactionRef: params.transactionRef,
-      paymentVerification: 'UTR Submitted',
+      paymentScreenshotName: params.paymentScreenshotName,
+      paymentScreenshotDataUrl: params.paymentScreenshotDataUrl,
+      paymentVerification: 'Screenshot Uploaded',
       tripStatus: 'Confirmed',
       checklist: [
         {
@@ -203,7 +210,7 @@ export function BookingModal({
                 : step === 'payment'
                   ? 'Step 2 of 3 · Payment Schedule'
                   : step === 'checkout'
-                    ? 'Step 3 of 3 · Pay Exact Amount & Verify UTR'
+                    ? 'Step 3 of 3 · Scan QR & Upload Screenshot'
                     : 'Booking Confirmed'}
             </p>
             <h2
@@ -384,9 +391,9 @@ export function BookingModal({
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-xs text-slate-500">25% Reserve Option</p>
+                  <p className="text-xs text-slate-500">30% Advance Reserve</p>
                   <p className="text-sm font-semibold text-saffron-700 tabular-nums">
-                    {formatINR(Math.round(totalAmount * 0.25))} now
+                    {formatINR(Math.round(totalAmount * 0.3))} now
                   </p>
                 </div>
               </div>
@@ -413,13 +420,13 @@ export function BookingModal({
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {(
-                    ['25% Advance Reserve', 'Full Payment'] as const
+                    ['30% Advance Reserve', 'Full Payment'] as const
                   ).map((plan) => {
                     const active = paymentPlan === plan;
                     const amt =
                       plan === 'Full Payment'
                         ? totalAmount
-                        : Math.round(totalAmount * 0.25);
+                        : Math.round(totalAmount * 0.3);
                     return (
                       <button
                         key={plan}
@@ -494,7 +501,6 @@ export function BookingModal({
               totalAmount={totalAmount}
               balanceDue={balanceDue}
               paymentPlan={paymentPlan}
-              paymentConfig={paymentConfig}
               onBack={() => setStep('payment')}
               onVerifyAndConfirm={handleVerifiedPaymentConfirm}
             />

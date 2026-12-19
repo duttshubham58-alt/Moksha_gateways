@@ -56,7 +56,7 @@ const DEMO_SPECS: DemoSeedSpec[] = [
     customerPhone: '9873124502',
     customerEmail: 'priya.nair@example.in',
     specialRequests: 'Pangong lakeside camp & inner-line permits included',
-    paymentPlan: '25% Advance Reserve',
+    paymentPlan: '30% Advance Reserve',
     paymentMethod: 'UPI',
     transactionRef: '435412890102',
   },
@@ -75,7 +75,7 @@ const DEMO_SPECS: DemoSeedSpec[] = [
     customerPhone: '9920456703',
     customerEmail: 'rajesh.mishra@example.in',
     specialRequests: 'Senior-friendly rooms & vegetarian satin meals',
-    paymentPlan: '25% Advance Reserve',
+    paymentPlan: '30% Advance Reserve',
     paymentMethod: 'Bank Transfer',
     transactionRef: 'HDFC9283746503',
   },
@@ -113,7 +113,7 @@ const DEMO_SPECS: DemoSeedSpec[] = [
     customerPhone: '9822334405',
     customerEmail: 'sneha.kulkarni@example.in',
     specialRequests: 'Wooden pine cottage in Jibhi with bonfire',
-    paymentPlan: '25% Advance Reserve',
+    paymentPlan: '30% Advance Reserve',
     paymentMethod: 'UPI',
     transactionRef: '435412890105',
   },
@@ -132,7 +132,7 @@ const DEMO_SPECS: DemoSeedSpec[] = [
     customerPhone: '9810987606',
     customerEmail: 'arjun.malhotra@example.in',
     specialRequests: 'Biometric registration & morning trek start',
-    paymentPlan: '25% Advance Reserve',
+    paymentPlan: '30% Advance Reserve',
     paymentMethod: 'UPI',
     transactionRef: '435412890106',
   },
@@ -170,7 +170,7 @@ const DEMO_SPECS: DemoSeedSpec[] = [
     customerPhone: '9717056708',
     customerEmail: 'kabir.mehta@example.in',
     specialRequests: 'Hemkund Sahib extension day & trek guide',
-    paymentPlan: '25% Advance Reserve',
+    paymentPlan: '30% Advance Reserve',
     paymentMethod: 'UPI',
     transactionRef: '435412890108',
   },
@@ -208,7 +208,7 @@ const DEMO_SPECS: DemoSeedSpec[] = [
     customerPhone: '9830045610',
     customerEmail: 'siddhant.bose@example.in',
     specialRequests: 'Ha Long Bay overnight cruise & e-visa guidance',
-    paymentPlan: '25% Advance Reserve',
+    paymentPlan: '30% Advance Reserve',
     paymentMethod: 'UPI',
     transactionRef: '435412890110',
   },
@@ -224,7 +224,7 @@ export function buildTenDemoBookings(): TripBooking[] {
     const paidAmount =
       spec.paymentPlan === 'Full Payment'
         ? totalAmount
-        : Math.round(totalAmount * 0.25);
+        : Math.round(totalAmount * 0.3);
     const balanceDue = totalAmount - paidAmount;
 
     return {
@@ -256,7 +256,7 @@ export function buildTenDemoBookings(): TripBooking[] {
       paymentStatus:
         spec.paymentPlan === 'Full Payment'
           ? 'Paid in Full'
-          : 'Advance Paid (25%)',
+          : 'Advance Paid (30%)',
       transactionRef: spec.transactionRef,
       paymentVerification: 'UTR Submitted',
       tripStatus: 'Confirmed',

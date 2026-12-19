@@ -13,6 +13,8 @@ interface MyTripsManagerProps {
     bookingRef: string,
     transactionRef: string,
     paymentMethod: 'UPI' | 'Bank Transfer',
+    paymentScreenshotName?: string,
+    paymentScreenshotDataUrl?: string,
   ) => void;
   onRescheduleDate: (bookingRef: string, newDate: string) => void;
   onScrollToPackages: () => void;
@@ -175,13 +177,19 @@ export function MyTripsManager({
                         totalAmount={booking.totalAmount}
                         balanceDue={0}
                         paymentPlan="Full Payment"
-                        paymentConfig={paymentConfig}
                         onBack={() => setPayingBalanceRef(null)}
-                        onVerifyAndConfirm={({ transactionRef, paymentMethod }) => {
+                        onVerifyAndConfirm={({
+                          transactionRef,
+                          paymentMethod,
+                          paymentScreenshotName,
+                          paymentScreenshotDataUrl,
+                        }) => {
                           onPayRemainingBalance(
                             booking.bookingRef,
                             transactionRef,
                             paymentMethod,
+                            paymentScreenshotName,
+                            paymentScreenshotDataUrl,
                           );
                           setPayingBalanceRef(null);
                         }}
@@ -253,6 +261,24 @@ export function MyTripsManager({
                           </span>
                         </div>
                       </div>
+
+                      {booking.paymentScreenshotDataUrl && (
+                        <div className="border-t border-slate-200 pt-3 flex items-center gap-3">
+                          <img
+                            src={booking.paymentScreenshotDataUrl}
+                            alt="Uploaded payment screenshot"
+                            className="w-16 h-16 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+                          />
+                          <div className="text-xs">
+                            <p className="font-semibold text-navy-900">
+                              Payment Screenshot Attached
+                            </p>
+                            <p className="text-slate-500">
+                              {booking.paymentScreenshotName || 'payment-screenshot.jpg'}
+                            </p>
+                          </div>
+                        </div>
+                      )}
 
                       <div className="border-t border-slate-200 pt-3 space-y-2">
                         <p className="text-xs font-semibold text-slate-800">

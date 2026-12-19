@@ -115,8 +115,8 @@ export function DestinationPage({
   const [specialRequests, setSpecialRequests] = useState('');
 
   const [paymentPlan, setPaymentPlan] = useState<
-    '25% Advance Reserve' | 'Full Payment'
-  >('25% Advance Reserve');
+    '30% Advance Reserve' | 'Full Payment'
+  >('30% Advance Reserve');
   const [checkoutDraftRef, setCheckoutDraftRef] = useState<string | null>(null);
 
   const [bookingError, setBookingError] = useState('');
@@ -190,7 +190,7 @@ export function DestinationPage({
   const gstAmount = Math.round(subtotal * 0.05);
   const totalAmount = subtotal + gstAmount;
   const payableNow =
-    paymentPlan === 'Full Payment' ? totalAmount : Math.round(totalAmount * 0.25);
+    paymentPlan === 'Full Payment' ? totalAmount : Math.round(totalAmount * 0.3);
   const balanceDue = totalAmount - payableNow;
 
   const scrollToBooking = () => {
@@ -242,12 +242,18 @@ export function DestinationPage({
   };
 
   const handleVerifiedDestinationBooking = (params: {
+    paidAmount: number;
     transactionRef: string;
-    paymentMethod: 'UPI' | 'Bank Transfer';
+    paymentMethod: 'UPI';
+    paymentScreenshotName: string;
+    paymentScreenshotDataUrl: string;
   }) => {
     const tripTitle = isPkgMode
       ? activePackage.title
       : `Custom ${destination} (${days}D/${Math.max(1, days - 1)}N)`;
+    const actualPaid = Math.min(totalAmount, Math.max(0, params.paidAmount));
+    const actualBalance = Math.max(0, totalAmount - actualPaid);
+    const isPaidInFull = actualBalance === 0;
 
     const newBooking: TripBooking = {
       bookingRef: checkoutDraftRef || generateBookingRef(),
@@ -271,14 +277,15 @@ export function DestinationPage({
       subtotal,
       gstAmount,
       totalAmount,
-      paidAmount: payableNow,
-      balanceDue,
+      paidAmount: actualPaid,
+      balanceDue: actualBalance,
       paymentMethod: params.paymentMethod,
-      paymentPlan,
-      paymentStatus:
-        paymentPlan === 'Full Payment' ? 'Paid in Full' : 'Advance Paid (25%)',
+      paymentPlan: isPaidInFull ? 'Full Payment' : paymentPlan,
+      paymentStatus: isPaidInFull ? 'Paid in Full' : 'Advance Paid (30%)',
       transactionRef: params.transactionRef,
-      paymentVerification: 'UTR Submitted',
+      paymentScreenshotName: params.paymentScreenshotName,
+      paymentScreenshotDataUrl: params.paymentScreenshotDataUrl,
+      paymentVerification: 'Screenshot Uploaded',
       tripStatus: 'Confirmed',
       checklist: [
         {
@@ -758,7 +765,7 @@ export function DestinationPage({
               </h2>
               <p className="text-sm text-slate-600">
                 Reserve a curated {info.shortLabel} package or build a custom route.
-                Submit your traveller details and lock your seat with 25% advance or full
+                Submit your traveller details and lock your seat with 30% advance or full
                 payment.
               </p>
             </div>
@@ -857,7 +864,6 @@ export function DestinationPage({
                   totalAmount={totalAmount}
                   balanceDue={balanceDue}
                   paymentPlan={paymentPlan}
-                  paymentConfig={paymentConfig}
                   onBack={() => setCheckoutDraftRef(null)}
                   onVerifyAndConfirm={handleVerifiedDestinationBooking}
                 />
@@ -890,7 +896,7 @@ export function DestinationPage({
                       </button>
                     </div>
                     <span className="text-xs text-slate-500">
-                      5% GST itemized · 25% advance reserve
+                      5% GST itemized · 30% advance reserve
                     </span>
                   </div>
 
@@ -1141,13 +1147,13 @@ export function DestinationPage({
                   <div className="pt-4 border-t border-slate-200 space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {(
-                        ['25% Advance Reserve', 'Full Payment'] as const
+                        ['30% Advance Reserve', 'Full Payment'] as const
                       ).map((plan) => {
                         const active = paymentPlan === plan;
                         const amt =
                           plan === 'Full Payment'
                             ? totalAmount
-                            : Math.round(totalAmount * 0.25);
+                            : Math.round(totalAmount * 0.3);
                         return (
                           <button
                             key={plan}
@@ -1176,7 +1182,7 @@ export function DestinationPage({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
                     <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
                       <Lock className="w-3.5 h-3.5 text-saffron-600" />
-                      <span>Next: Exact UPI QR / Bank Transfer &amp; UTR verification</span>
+                      <span>Next: Scan QR code, enter paid amount &amp; upload screenshot</span>
                     </span>
                     <button
                       type="submit"

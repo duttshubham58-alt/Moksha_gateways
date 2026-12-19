@@ -434,7 +434,7 @@ export const DESTINATIONS: Record<DestinationKey, DestinationInfo> = {
     description:
       'Step beyond borders with Moksha Gateways across Ha Long Bay Vietnam, Koh Phi Phi Thailand, Ubud & Seminyak Bali, and Tiger’s Nest Bhutan — complete with airport transfers, verified hotels, and Indian meal support.',
     expandedDescription:
-      'Flights and visa assistance are available on request from Delhi, Mumbai, Bengaluru, and Kolkata. Lock your dates with just 25% advance and customize hotels or duration anytime.',
+      'Flights and visa assistance are available on request from Delhi, Mumbai, Bengaluru, and Kolkata. Lock your dates with just 30% advance and customize hotels or duration anytime.',
     image: IMG_VIETNAM,
     collageImages: [IMG_VIETNAM, IMG_THAILAND, IMG_BALI, IMG_BHUTAN],
     bestMonths: 'Oct – Apr (Thailand, Vietnam, Bhutan) · Apr – Oct (Bali)',
@@ -1469,11 +1469,11 @@ export const INITIAL_BOOKINGS: TripBooking[] = [
     subtotal: 16000,
     gstAmount: 800,
     totalAmount: 16800,
-    paidAmount: 4200,
-    balanceDue: 12600,
+    paidAmount: 5040,
+    balanceDue: 11760,
     paymentMethod: 'UPI',
-    paymentPlan: '25% Advance Reserve',
-    paymentStatus: 'Advance Paid (25%)',
+    paymentPlan: '30% Advance Reserve',
+    paymentStatus: 'Advance Paid (30%)',
     tripStatus: 'Confirmed',
     syncedToSheet: true,
     checklist: [
@@ -1511,9 +1511,9 @@ export const DOMESTIC_FAQS: FaqItem[] = [
   },
   {
     id: 'faq-3',
-    question: 'How does the 25% Advance booking & exact payment work?',
+    question: 'How does the 30% Advance booking & confirmation work?',
     answer:
-      'Lock your departure slot by paying exactly 25% (or full amount) via our scannable UPI QR code or Bank Transfer. Enter your 12-digit UTR number to confirm immediately and sync with our booking desk.',
+      'Lock your departure slot by scanning our QR code and paying 30% advance (or full amount). Enter your paid amount and upload the payment screenshot to confirm your booking immediately.',
   },
   {
     id: 'faq-4',

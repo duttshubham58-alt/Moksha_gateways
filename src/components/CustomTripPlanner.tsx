@@ -93,7 +93,7 @@ export function CustomTripPlanner({
           </h2>
           <p className="text-sm sm:text-base text-slate-600">
             Pick your destination, stay category, transport, and experiences. Review the
-            auto-generated day plan and lock your trip with 25% advance.
+            auto-generated day plan and lock your trip with 30% advance.
           </p>
         </div>
 

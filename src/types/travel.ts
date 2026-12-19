@@ -153,10 +153,12 @@ export interface TripBooking {
   paidAmount: number;
   balanceDue: number;
   paymentMethod: 'UPI' | 'Card' | 'NetBanking' | 'Bank Transfer';
-  paymentPlan: '25% Advance Reserve' | 'Full Payment';
-  paymentStatus: 'Paid in Full' | 'Advance Paid (25%)';
+  paymentPlan: '30% Advance Reserve' | 'Full Payment';
+  paymentStatus: 'Paid in Full' | 'Advance Paid (30%)';
   transactionRef?: string;
-  paymentVerification?: 'UTR Submitted' | 'Verified';
+  paymentScreenshotName?: string;
+  paymentScreenshotDataUrl?: string;
+  paymentVerification?: 'UTR Submitted' | 'Screenshot Uploaded' | 'Verified';
   tripStatus: 'Confirmed' | 'Upcoming';
   checklist: ChecklistItem[];
   syncedToSheet?: boolean;
